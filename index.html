@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>App Nhậu Admin</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Kèo Nhậu">
+    <link rel="apple-touch-icon" href="https://img.icons8.com/color/144/beer.png">
+
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-firestore-compat.js"></script>
+    
+    <style>
+        body { font-family: -apple-system, sans-serif; padding: 15px; background: #f0f2f5; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #d32f2f; margin-bottom: 20px; }
+        label { font-weight: bold; display: block; margin-top: 15px; color: #555; }
+        input, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-size: 16px; }
+        .btn-confirm { background: #2e7d32; color: white; border: none; font-weight: bold; cursor: pointer; }
+        
+        .summary-box { background: #fff8e1; padding: 15px; border-radius: 12px; border: 2px dashed #ffc107; margin-bottom: 20px; }
+        .day-group { font-weight: bold; color: #e64a19; margin-top: 10px; border-bottom: 1px solid #ffe0b2; padding-bottom: 5px; }
+        .user-tag { display: inline-block; background: #ffecb3; padding: 4px 10px; border-radius: 20px; margin: 4px; font-size: 14px; color: #5d4037; border: 1px solid #ffcc80; }
+
+        .list-item { background: #e3f2fd; padding: 15px; margin-top: 10px; border-radius: 8px; border-left: 5px solid #1976d2; }
+        .actions { display: flex; gap: 10px; margin-top: 10px; }
+        .edit-btn { background: #0288d1; color: white; border: none; padding: 8px; border-radius: 5px; flex: 1; font-size: 14px; }
+        .delete-btn { background: #d32f2f; color: white; border: none; padding: 8px; border-radius: 5px; flex: 1; font-size: 14px; display: none; } /* Mặc định ẩn */
+    </style>
+</head>
+<body>
+
+<div class="container" id="form-top">
+    <h2>🍻 CHỐT LỊCH NHẬU</h2>
+    
+    <div class="summary-box">
+        <h3 style="text-align:center; margin-top:0;">📊 TỔNG HỢP</h3>
+        <div id="stats">Đang tải...</div>
+    </div>
+
+    <label>Tên anh em:</label>
+    <input type="text" id="userName" placeholder="Nhập tên..." oninput="checkAdmin(this.value)">
+    
+    <label>Chọn Ngày & Giờ nhậu:</label>
+    <input type="datetime-local" id="userTime">
+
+    <button class="btn-confirm" onclick="saveData()">XÁC NHẬN BÁO DANH</button>
+
+    <hr style="margin: 25px 0; opacity: 0.1;">
+    <div id="dataList">Đang tải danh sách...</div>
+</div>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtwQeujQNc9pP_HsGjd5iF51WAlv_OaBY",
+      authDomain: "chonngay-bc2ef.firebaseapp.com",
+      projectId: "chonngay-bc2ef",
+      storageBucket: "chonngay-bc2ef.firebasestorage.app",
+      messagingSenderId: "326020235650",
+      appId: "1:326020235650:web:17b0f32a3ebc0a28fd4f9b"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const adminPass = "1234";
+
+    function checkAdmin(val) {
+        const btns = document.querySelectorAll('.delete-btn');
+        btns.forEach(btn => btn.style.display = (val === adminPass) ? "block" : "none");
+    }
+
+    function saveData() {
+        const name = document.getElementById('userName').value.trim();
+        const time = document.getElementById('userTime').value;
+        if (!name || !time) return alert("Nhập đủ tên và giờ đi Đáng!");
+        if (name === adminPass) return alert("Mã này chỉ để xóa!");
+
+        db.collection("keo-nhau-v3").doc(name).set({
+            name: name, time: time, timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(() => {
+            alert("Đã chốt kèo!");
+            document.getElementById('userName').value = "";
+            document.getElementById('userTime').value = "";
+            checkAdmin("");
+        });
+    }
+
+    function editData(name, time) {
+        document.getElementById('userName').value = name;
+        document.getElementById('userTime').value = time;
+        document.getElementById('form-top').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function deleteData(name) {
+        if (confirm("Xóa kèo của " + name + "?")) {
+            db.collection("keo-nhau-v3").doc(name).delete();
+        }
+    }
+
+    db.collection("keo-nhau-v3").onSnapshot((snapshot) => {
+        const listDiv = document.getElementById('dataList');
+        const statsDiv = document.getElementById('stats');
+        let listHtml = "";
+        let groups = {};
+
+        snapshot.forEach((doc) => {
+            const data = doc.data();
+            const dateObj = new Date(data.time);
+            const dayStr = dateObj.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'});
+            const timeStr = dateObj.toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'});
+
+            if (!groups[dayStr]) groups[dayStr] = [];
+            groups[dayStr].push(data.name);
+
+            listHtml += `
+                <div class="list-item">
+                    <strong>${data.name}</strong>: ${dayStr} lúc ${timeStr}
+                    <div class="actions">
+                        <button class="edit-btn" onclick="editData('${data.name}', '${data.time}')">Sửa giờ</button>
+                        <button class="delete-btn" onclick="deleteData('${data.name}')">XOÁ (ADMIN)</button>
+                    </div>
+                </div>`;
+        });
+
+        listDiv.innerHTML = listHtml || "Chưa có ai báo danh.";
+        let statsHtml = "";
+        for (const [day, names] of Object.entries(groups)) {
+            statsHtml += `<div class="day-group">📅 ${day} (${names.length} người):</div>`;
+            names.forEach(n => statsHtml += `<span class="user-tag">${n}</span>`);
+        }
+        statsDiv.innerHTML = statsHtml || "Chưa có dữ liệu.";
+        checkAdmin(document.getElementById('userName').value);
+    });
+</script>
+</body>
+</html>
